@@ -1,0 +1,272 @@
+<!--
+Advanced single-file birthday surprise (Fun + Party Crazy)
+How to use:
+1. Save this entire file as `index.html` (if it's not already).
+2. Put your video file in the same folder and rename it to `birthday_video.mp4` (or change the <source> src below).
+3. Open index.html in Chrome/Edge by double-clicking.
+4. Optional: host on GitHub Pages/Netlify for sharing.
+
+Replaceable items:
+- Change the video src where indicated.
+- Change the name that appears by setting `recipientName` in the JS.
+
+This single file contains HTML, CSS and JS so you don't need separate files.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy Birthday Pranjaliiii!</title>
+  <style>
+    /* ----------------- Base ----------------- */
+    :root{
+      --bg1:#ffefba; --bg2:#ffffff; --accent:#ff2d95; --accent2:#ffd600;
+      --paper: rgba(255,255,255,0.85);
+      --glass: rgba(255,255,255,0.18);
+      --card-shadow: 0 10px 30px rgba(0,0,0,0.12);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family: 'Segoe UI', Roboto, Arial, sans-serif;-webkit-font-smoothing:antialiased}
+    body{
+      background: linear-gradient(135deg,var(--bg1),#ff9a9e 50%, #fecfef 100%);
+      display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+    .wrap{width:100%;max-width:980px}
+    .card{
+      background:var(--paper);border-radius:18px;padding:28px;box-shadow:var(--card-shadow);text-align:center;
+    }
+    h1{margin:4px 0 8px;font-size:2.2rem;color:#5b0b47}
+    p.lead{margin:0 0 16px;font-size:1.05rem;color:#333}
+
+    /* ------------- Buttons ------------- */
+    .btn{cursor:pointer;border:none;padding:12px 20px;border-radius:12px;font-weight:700;margin:8px;font-size:1rem}
+    .btn-accent{background:linear-gradient(90deg,var(--accent),#ff7ab6);color:white}
+    .btn-accent2{background:linear-gradient(90deg,var(--accent2),#ffb84d);color:#2b1a00}
+
+    /* ------------- Balloons ------------- */
+    .balloon{position:fixed;bottom:-120px;width:48px;height:64px;border-radius:50%/60% 60% 40% 40%;opacity:0.95;transform-origin:center bottom}
+    .balloon:after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:-10px;width:2px;height:26px;background:rgba(0,0,0,0.08)}
+
+    /* ------------- Confetti ------------- */
+    canvas#confetti{position:fixed;left:0;top:0;pointer-events:none;z-index:120}
+
+    /* ------------- Screens ------------- */
+    .screen{display:none}
+    .screen.active{display:block}
+
+    /* welcome */
+    .welcome{padding:18px}
+    .big-emoji{font-size:3.2rem}
+
+    /* cake */
+    .cake-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+    .cake{font-size:6rem;filter:drop-shadow(0 8px 18px rgba(0,0,0,0.15))}
+    .sparkles{font-size:1.6rem}
+
+    /* modal-like popup for cake cutting */
+    .modal{background:var(--paper);padding:20px;border-radius:14px;display:inline-block}
+
+    /* video */
+    #videoContainer{margin-top:12px}
+    video{max-width:100%;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.18)}
+
+    /* small helper */
+    .small{font-size:0.9rem;color:#444}
+
+    /* responsive */
+    @media (max-width:520px){h1{font-size:1.6rem}.cake{font-size:4rem}}
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="wrap">
+    <div class="card">
+
+      <!-- WELCOME SCREEN -->
+      <div id="welcome" class="screen active">
+        <div class="welcome">
+          <div class="big-emoji">🎉 🎈</div>
+          <h1>Happiest Birthday Pranjaliiii! It's your day woohoo!</h1>
+          <p class="lead">Are you ready for 20?</p>
+          <div>
+            <button class="btn btn-accent" id="btnYes">Yes</button>
+            <button class="btn btn-accent2" id="btnDefo">Also Yes!</button>
+          </div>
+          <p class="small">(There's no escape lmao)</p>
+        </div>
+      </div>
+
+      <!-- CAKE SCREEN -->
+      <div id="cakeScreen" class="screen">
+        <div class="cake-wrap">
+          <div class="sparkles">✨✨✨</div>
+          <div class="cake" id="cakeEmoji">🎂</div>
+          <div class="modal">
+            <h2>Close your eyes. Think of the wildest, happiest version of your future. 
+              Now, make a wish, clown. </h2>
+            <p class="small">When you're ready — press the button to cut the cake</p>
+            <button class="btn btn-accent" id="cutBtn">Cut the Cake 🍰</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIDEO SCREEN -->
+      <div id="videoScreen" class="screen">
+        <h2>Here are messages from people whose world is softer, brighter and happier because of you.</h2>
+        <p class="small">(People who tolerate your nonsense and still choose to stay. Legends, honestly.)</p>
+        <div id="videoContainer">
+          <video id="birthdayVideo" controls playsinline>
+            <source src="birthday_video.mp4" type="video/mp4">
+            <!-- Replace the src above with your file name. -->
+            Your browser does not support the video tag.
+          </video>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /********** Simple configuration **********/
+    const recipientName = '' // optional: put a name like 'Aditi' to personalise (not currently printed)
+    const totalBalloons = 20
+    const colors = ['#FF6B6B','#FFD93D','#6BCB77','#4D96FF','#C77DFF','#FF8AC2']
+
+    /********** Helpers & screen control **********/
+    const show = id => document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')) || document.getElementById(id).classList.add('active')
+
+    // Buttons
+    document.getElementById('btnYes').addEventListener('click', startCakeSequence)
+    document.getElementById('btnDefo').addEventListener('click', startCakeSequence)
+    document.getElementById('cutBtn').addEventListener('click', cutCake)
+
+    function startCakeSequence(){
+      // show cake screen
+      show('cakeScreen')
+      // spawn balloons
+      spawnBalloons(totalBalloons)
+      // do confetti after short delay
+      setTimeout(()=>startConfetti(3), 700)
+      // small sparkle effect on cake (emoji jiggle)
+      const cake = document.getElementById('cakeEmoji')
+      cake.animate([{transform:'translateY(0) rotate(0deg)'},{transform:'translateY(-6px) rotate(-6deg)'},{transform:'translateY(0) rotate(6deg)'},{transform:'translateY(0) rotate(0deg)'}],{duration:1200,iterations:2})
+    }
+
+    function cutCake(){
+      // play cut sound (optional)
+      // show video screen
+      show('videoScreen')
+      // start video automatically if allowed
+      const vid = document.getElementById('birthdayVideo')
+      vid.currentTime = 0
+      const playPromise = vid.play()
+      if(playPromise !== undefined){
+        playPromise.catch(()=>{/* autoplay blocked by browser - user can press play */})
+      }
+      // final confetti
+      startConfetti(2)
+    }
+
+    /********** Balloons (simple) **********/
+    function spawnBalloons(n){
+      for(let i=0;i<n;i++){
+        const b = document.createElement('div')
+        b.className = 'balloon'
+        const size = 36 + Math.random()*48
+        b.style.width = size+'px'
+        b.style.height = (size*1.25)+'px'
+        const color = colors[Math.floor(Math.random()*colors.length)]
+        b.style.background = color
+        b.style.left = (5 + Math.random()*90) + 'vw'
+        b.style.bottom = '-160px'
+        b.style.zIndex = 110
+        document.body.appendChild(b)
+
+        // float animation using requestAnimationFrame & CSS transform
+        const duration = 4000 + Math.random()*5000
+        const start = performance.now()
+        (function animate(now){
+          const t = (now - start) / duration
+          if(t < 1){
+            const y = Math.easeOutQuad(t) * (window.innerHeight + 300)
+            b.style.transform = `translateY(-${y}px) rotate(${t*200}deg)`
+            requestAnimationFrame(animate)
+          } else {
+            b.remove()
+          }
+        })(start)
+      }
+    }
+
+    // easing
+    Math.easeOutQuad = function (t) { return t*(2-t) }
+
+    /********** Lightweight confetti (canvas) **********/
+    const confettiCanvas = document.getElementById('confetti')
+    const ctx = confettiCanvas.getContext('2d')
+    let confettiPieces = []
+    function setupCanvas(){
+      confettiCanvas.width = window.innerWidth
+      confettiCanvas.height = window.innerHeight
+    }
+    window.addEventListener('resize', setupCanvas)
+    setupCanvas()
+
+    function startConfetti(rounds=3){
+      const count = 60 * rounds
+      confettiPieces = []
+      for(let i=0;i<count;i++){
+        confettiPieces.push({
+          x: Math.random()*confettiCanvas.width,
+          y: Math.random()*-confettiCanvas.height,
+          w: 6 + Math.random()*8,
+          h: 8 + Math.random()*10,
+          rot: Math.random()*360,
+          speedY: 2 + Math.random()*6,
+          speedX: -2 + Math.random()*4,
+          color: colors[Math.floor(Math.random()*colors.length)]
+        })
+      }
+      requestAnimationFrame(confettiLoop)
+    }
+
+    function confettiLoop(){
+      ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height)
+      for(let i=0;i<confettiPieces.length;i++){
+        const p = confettiPieces[i]
+        p.x += p.speedX
+        p.y += p.speedY
+        p.rot += 8
+        ctx.save()
+        ctx.translate(p.x,p.y)
+        ctx.rotate(p.rot*Math.PI/180)
+        ctx.fillStyle = p.color
+        ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h)
+        ctx.restore()
+      }
+      // remove pieces below the bottom
+      confettiPieces = confettiPieces.filter(p=>p.y < confettiCanvas.height + 50)
+      if(confettiPieces.length>0) requestAnimationFrame(confettiLoop)
+      else ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height)
+    }
+
+    /********** Small UX niceties **********/
+    // Allow pressing Enter to trigger the Yes button on welcome
+    document.addEventListener('keydown', e=>{
+      if(document.getElementById('welcome').classList.contains('active')){
+        if(e.key === 'Enter') startCakeSequence()
+      }
+    })
+
+    // Auto-focus first button for accessibility
+    document.getElementById('btnYes').focus()
+
+    // If user wants to personalise name, uncomment and place into the UI
+    // if(recipientName) document.querySelector('h1').textContent = `Happy Birthday, ${recipientName}!`
+
+  </script>
+</body>
+</html>
+
